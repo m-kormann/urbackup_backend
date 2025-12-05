@@ -21,7 +21,16 @@ then
 	VOLNAME=`lsblk -r --output "NAME,MOUNTPOINT" --paths | egrep " ${SNAP_MOUNTPOINT}\$" | head -n 1 | tr -s " " | cut -d" " -f1`
 else
 	VOLNAME=`lsblk -r --output "NAME,MOUNTPOINT" | egrep " ${SNAP_MOUNTPOINT}\$" | head -n 1 | tr -s " " | cut -d" " -f1`
-	VOLNAME="/dev/mapper/$VOLNAME"
+        VOLNAME="/dev/mapper/$VOLNAME"
+fi
+
+if [ "x$VOLNAME" = x ]
+then
+        if lsblk -r --output "NAME,MOUNTPOINT" --paths | egrep "${SNAP_MOUNTPOINT}" > /dev/null 2>&1
+        then
+                VOLNAME="${SNAP_MOUNTPOINT}"
+                SNAP_MOUNTPOINT=`lsblk -r --output "NAME,MOUNTPOINT" --paths | egrep "${SNAP_MOUNTPOINT}" | head -n 1 | tr -s " " | cut -d" " -f2`
+        fi
 fi
 
 set_filesystem_type "${SNAP_MOUNTPOINT}"
@@ -51,7 +60,7 @@ export LVM_SUPPRESS_FD_WARNINGS=1
 VGNAME=`lvdisplay "$VOLNAME" | grep "VG Name" | tr -s " " | cut -d" " -f4`
 if [ "x$VGNAME" = x ]
 then
-	echo "Could not find LVM volume group of volume $VOLNAME"
+        echo "Could not find LVM volume group of volume $VOLNAME"
     exit 1
 fi
 
@@ -74,12 +83,13 @@ fi
 
 if ! mount -o $MOUNTOPTS /dev/$VGNAME/urbackup_snap_$SNAP_ID /mnt/urbackup_snaps/$SNAP_ID
 then
-	echo "Mounting filesystem failed"
-	rmdir /mnt/urbackup_snaps/$SNAP_ID
-	lvremove -f /dev/$VGNAME/urbackup_snap_$SNAP_ID
-	exit 1
+        echo "Mounting filesystem failed"
+        rmdir /mnt/urbackup_snaps/$SNAP_ID
+        lvremove -f /dev/$VGNAME/urbackup_snap_$SNAP_ID
+        exit 1
 fi
 
+echo "/dev/$VGNAME/urbackup_snap_$SNAP_ID" > ${SNAP_DEST}-dev
 echo "SNAPSHOT=/mnt/urbackup_snaps/$SNAP_ID"
 
 exit 0
